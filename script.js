@@ -108,16 +108,47 @@ function buildBill(){
     "<div><span>Trinkgeld</span><span>Wir nehmen auch Komplimente</span></div><div class='tot'><span>Gesamt</span><span>unbezahlbar</span></div>";
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+/* ---- Geräte-Infos (IP, Gerät, Browser) für die Bestell-Mail ---- */
+async function clientInfo(){
+  const ua=navigator.userAgent||"";
+  let os="Unbekannt",browser="Unbekannt",device="Desktop";
+  if(/iPhone|iPod/.test(ua))os="iOS";
+  else if(/iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1))os="iPadOS";
+  else if(/Android/.test(ua))os="Android";
+  else if(/Windows/.test(ua))os="Windows";
+  else if(/Mac OS X|Macintosh/.test(ua))os="macOS";
+  else if(/CrOS/.test(ua))os="ChromeOS";
+  else if(/Linux/.test(ua))os="Linux";
+  if(os==="iPadOS"||/Tablet/.test(ua)||(os==="Android"&&!/Mobile/.test(ua)))device="Tablet";
+  else if(/Mobi|iPhone|iPod|Android/.test(ua))device="Handy";
+  const v=re=>{const x=ua.match(re);return x?x[1].split(".")[0]:""};
+  if(/Edg(?:e|A|iOS)?\//.test(ua))browser="Edge "+v(/Edg(?:e|A|iOS)?\/([\d.]+)/);
+  else if(/OPR\//.test(ua))browser="Opera "+v(/OPR\/([\d.]+)/);
+  else if(/SamsungBrowser\//.test(ua))browser="Samsung Internet "+v(/SamsungBrowser\/([\d.]+)/);
+  else if(/Firefox\/|FxiOS\//.test(ua))browser="Firefox "+v(/(?:Firefox|FxiOS)\/([\d.]+)/);
+  else if(/CriOS\/|Chrome\//.test(ua))browser="Chrome "+v(/(?:CriOS|Chrome)\/([\d.]+)/);
+  else if(/Safari\//.test(ua))browser="Safari "+v(/Version\/([\d.]+)/);
+  /* IP gibt es nur über einen Fremddienst (die Seite hat keinen eigenen Server). Scheitert das, geht die Bestellung trotzdem raus. */
+  let ip="nicht ermittelbar";
+  try{
+    const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),3000);
+    const r=await fetch("https://api64.ipify.org?format=json",{signal:ctl.signal});
+    clearTimeout(t);
+    ip=(await r.json()).ip||ip;
+  }catch(e){}
+  return {ip,device,os,browser:browser.trim()};
+}
 $("#back").onclick=()=>show("menu");
 $("#send").onclick=async()=>{
-  const btn=$("#send"),err=$("#senderr");btn.disabled=true;btn.textContent="Wird serviert …";err.innerHTML="";
+  const btn=$("#send"),err=$("#senderr");btn.disabled=true;btn.textContent="Wird serviert …";err.innerHTML="";const info=await clientInfo();
   const wish=$("#wish").value.trim();
-  const text=CONFIG.SIE+" hat bestellt:\nVorspeise: "+pick.vor+"\nHauptgang: "+pick.haupt+"\nDessert: "+pick.dess+"\nWann: "+when()+(wish?"\nSonderwunsch: "+wish:"");
+  const text=CONFIG.SIE+" hat bestellt:\nVorspeise: "+pick.vor+"\nHauptgang: "+pick.haupt+"\nDessert: "+pick.dess+"\nWann: "+when()+(wish?"\nSonderwunsch: "+wish:"")+"\nGerät: "+info.device+" ("+info.os+"), Browser: "+info.browser+"\nIP: "+info.ip;
   const jobs=[];
   if(CONFIG.WEB3FORMS_KEY&&!CONFIG.WEB3FORMS_KEY.startsWith("HIER")){
     jobs.push(fetch("https://api.web3forms.com/submit",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},
       body:JSON.stringify({access_key:CONFIG.WEB3FORMS_KEY,subject:"Date-Bestellung von "+CONFIG.SIE,from_name:CONFIG.SIE,
-        Vorspeise:pick.vor,Hauptgang:pick.haupt,Dessert:pick.dess,Termin:when(),Sonderwunsch:wish||"-"})
+        Vorspeise:pick.vor,Hauptgang:pick.haupt,Dessert:pick.dess,Termin:when(),Sonderwunsch:wish||"-",IP:info.ip,Gerät:info.device,Betriebssystem:info.os,Browser:info.browser})
     }).then(async r=>{const j=await r.json();if(!r.ok||!j.success)throw new Error(j.message||r.status)}));
   }
   if(CONFIG.NTFY_TOPIC){

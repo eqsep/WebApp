@@ -21,6 +21,8 @@ button:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
 #yes{font-size:1.15rem;padding:.7em 1.2em}
 #no{background:#fff}
 #no.run{position:fixed;z-index:5}
+/* Hamster unten rechts (nur auf der Einladungsseite, weil im #invite) */
+.hamster{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));width:clamp(90px,26vw,160px);height:auto;pointer-events:none;z-index:1;user-select:none}
 /* Karten */
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:12px 0}
 .card{text-align:left;font-weight:500;padding:.9em 1em;box-shadow:4px 4px 0 var(--pink)}
